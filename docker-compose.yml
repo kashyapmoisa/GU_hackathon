@@ -1,0 +1,73 @@
+# ==============================================================================
+#  docker-compose.yml — Aegis Mesh Build Orchestration
+#
+#  Provides two services:
+#    1. `builder`:   Full APK build — outputs aegis_mesh_release.apk
+#    2. `dev-shell`: Interactive dev shell with Flutter pre-cached for
+#                    code gen, analysis, and testing without a local SDK.
+#
+#  USAGE:
+#    Build the release APK:
+#      docker compose run --rm builder
+#
+#    Open an interactive dev shell:
+#      docker compose run --rm dev-shell bash
+#
+#    Run flutter analyze inside Docker:
+#      docker compose run --rm dev-shell flutter analyze
+#
+#    Run code generation inside Docker:
+#      docker compose run --rm dev-shell dart run build_runner build
+# ==============================================================================
+
+version: "3.9"
+
+services:
+
+  # ── Release APK Builder ────────────────────────────────────────────────────
+  builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # Target the 'builder' stage (not the scratch export stage).
+      target: builder
+    image: aegis-mesh-builder:latest
+    container_name: aegis_mesh_builder
+    # Override the default CMD to run the APK build and copy to output.
+    command: >
+      sh -c "flutter build apk --release --no-pub
+      && mkdir -p /output
+      && cp build/app/outputs/flutter-apk/app-release.apk /output/aegis_mesh_release.apk
+      && echo '✅ APK built: /output/aegis_mesh_release.apk'"
+    volumes:
+      # Mount a local ./output directory to receive the built APK.
+      - ./output:/output
+    environment:
+      # Disable Flutter analytics in CI/build environments.
+      - FLUTTER_SUPPRESS_ANALYTICS=true
+
+  # ── Interactive Dev Shell ──────────────────────────────────────────────────
+  dev-shell:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: flutter   # Use the flutter stage (SDK ready, no source copy)
+    image: aegis-mesh-devshell:latest
+    container_name: aegis_mesh_devshell
+    # Mount the source code live for interactive development.
+    volumes:
+      - .:/app
+      # Named volume for pub cache — avoids re-downloading packages on restart.
+      - pub_cache:/root/.pub-cache
+    working_dir: /app
+    # Default command is bash — override from CLI to run specific commands.
+    command: bash
+    stdin_open: true
+    tty: true
+    environment:
+      - FLUTTER_SUPPRESS_ANALYTICS=true
+
+volumes:
+  # Persistent pub cache shared between builder and dev-shell runs.
+  pub_cache:
+    driver: local

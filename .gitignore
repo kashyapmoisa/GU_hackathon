@@ -1,0 +1,78 @@
+# ==============================================================================
+#  .gitignore — Aegis Mesh Flutter + Android + Docker Project
+# ==============================================================================
+
+# ── Flutter / Dart ─────────────────────────────────────────────────────────────
+# Generated files (reproduced by `dart run build_runner build`)
+*.g.dart
+*.freezed.dart
+
+# Dart tool cache
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Flutter build outputs
+build/
+flutter_export_environment.sh
+
+# Pub package cache (local to this project)
+.pub-cache/
+.pub/
+
+# ── Android ────────────────────────────────────────────────────────────────────
+# Gradle build artefacts
+android/.gradle/
+android/app/build/
+android/app/.cxx/
+android/captures/
+
+# Local SDK paths — each developer sets their own
+android/local.properties
+
+# Android Studio IDE files
+*.iml
+.idea/
+.idea/workspace.xml
+
+# Google Services JSON — never commit this
+android/app/google-services.json
+
+# Keystore and signing credentials — NEVER commit
+*.jks
+*.keystore
+android/key.properties
+
+# ── Kotlin / Java ──────────────────────────────────────────────────────────────
+*.class
+out/
+gen/
+
+# ── Docker ─────────────────────────────────────────────────────────────────────
+# Built APK output directory
+output/
+
+# Debug symbol output from --split-debug-info
+debug-info/
+
+# ── IDE / Editor ───────────────────────────────────────────────────────────────
+.vscode/settings.json
+.vscode/launch.json
+.idea/
+*.iws
+*.ipr
+nbproject/
+
+# ── OS Generated ───────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ── Test Coverage ───────────────────────────────────────────────────────────────
+coverage/
+lcov.info

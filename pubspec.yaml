@@ -1,0 +1,75 @@
+name: aegis_mesh
+description: >
+  Aegis Mesh — A fully decentralized, offline-first disaster response
+  application using P2P mesh networking, offline maps, and persistent
+  local storage. Designed to operate with zero network connectivity.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.2.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── State Management ──────────────────────────────────────────────
+  # Riverpod with code generation for type-safe, compile-time checked providers.
+  flutter_riverpod: ^2.5.1
+  riverpod_annotation: ^2.3.3
+
+  # ── Local Database ────────────────────────────────────────────────
+  # Isar: an extremely fast, embedded NoSQL database for Flutter.
+  # Chosen over Hive/SQLite for its native Dart isolate support and
+  # zero-cost query compilation.
+  isar: ^3.1.0+1
+  isar_flutter_libs: ^3.1.0+1 # pre-compiled native binaries for Isar
+
+  # ── Offline Maps ──────────────────────────────────────────────────
+  # MapLibre GL renders vector tiles entirely from local .mbtiles assets.
+  # No network requests are ever made.
+  maplibre_gl: ^0.20.0
+
+  # ── Location & Geofencing ─────────────────────────────────────────
+  geolocator: ^11.0.0
+  permission_handler: ^11.3.0 # Centralised permission flow for Android 13+
+
+  # ── Background Execution ─────────────────────────────────────────
+  # flutter_background_service runs a persistent Foreground Service
+  # (on Android) to keep mesh relay and location polling alive when
+  # the app is backgrounded.
+  flutter_background_service: ^5.0.5
+
+  # ── Utilities ─────────────────────────────────────────────────────
+  uuid: ^4.4.0            # RFC 4122 UUID generation for SOS message IDs
+  path_provider: ^2.1.3   # Access to device document/cache directories
+  path: ^1.9.0            # Cross-platform path manipulation
+  logger: ^2.4.0          # Structured, levelled logging (replaces print)
+  freezed_annotation: ^2.4.1 # Immutable value types & union classes
+  json_annotation: ^4.9.0    # JSON serialisation helpers
+  battery_plus: ^6.0.1    # Battery level monitoring for back-off algorithm
+  collection: ^1.18.0     # Extra collection utilities (LRU cache, etc.)
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+  # Code generators (run via: dart run build_runner build --delete-conflicting-outputs)
+  isar_generator: ^3.1.0+1   # Generates Isar collection adapters
+  build_runner: ^2.4.11      # Drives all code generation
+  # riverpod_generator pinned to 2.3.x — isar_generator requires analyzer <6.0.0
+  # which is incompatible with riverpod_generator >=2.4.2 (needs analyzer ^6.5.0).
+  # Pin to last version that uses analyzer ^5.x to satisfy both constraints.
+  riverpod_generator: ^2.3.9
+  freezed: ^2.5.2            # Generates immutable data classes
+  json_serializable: ^6.8.0  # Generates fromJson/toJson
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    # Offline vector map tiles — copied to device storage on first launch.
+    - assets/map/
+    # Map style JSON and sprite sheets for MapLibre.
+    - assets/map_style/

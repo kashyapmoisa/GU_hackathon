@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AndroidManifest.xml for Aegis Mesh
+  
+  This manifest requests every permission required for:
+    1. Google Nearby Connections API (BLE + Wi-Fi Direct mesh)
+    2. Background location for geofencing
+    3. Foreground Service to survive app backgrounding
+    4. Battery Optimization bypass (critical for disaster scenarios)
+  
+  Android version compatibility:
+    - Minimum SDK: 26 (Android 8.0) — required by Nearby Connections
+    - Target SDK: 34 (Android 14)
+    - Compile SDK: 34
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.aegismesh.aegis_mesh">
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  BLUETOOTH PERMISSIONS (Android 12+ requires new granular perms)  -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!--
+        BLUETOOTH_ADVERTISE: Required for Nearby Connections to broadcast
+        this device as a discoverable endpoint over BLE.
+        Added in Android 12 (API 31). Must be requested at runtime.
+    -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+
+    <!--
+        BLUETOOTH_CONNECT: Required to connect to and communicate with
+        remote BLE endpoints discovered by Nearby Connections.
+    -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"
+        tools:targetApi="s" />
+
+    <!--
+        BLUETOOTH_SCAN: Required to scan for nearby BLE devices.
+        neverForLocation flag tells Android this scan is not used for
+        location inference, which reduces the permission burden on the user.
+    -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+
+    <!-- Legacy Bluetooth (Android 11 and below) -->
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  LOCATION PERMISSIONS                                              -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!--
+        ACCESS_FINE_LOCATION: Required for Nearby Connections (Wi-Fi Direct
+        uses location scans internally) AND for the geolocator package to
+        provide GPS-accurate coordinates.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!--
+        ACCESS_BACKGROUND_LOCATION: Required for continuous geofencing when
+        the app is backgrounded. Android 10+ requires this as a separate
+        permission — the user must explicitly grant "Allow all the time".
+        We request this in the onboarding flow with a clear explanation.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  NEARBY WIFI (Android 13+)                                         -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!--
+        NEARBY_WIFI_DEVICES: Replaces ACCESS_FINE_LOCATION for Wi-Fi Direct
+        scanning on Android 13+. Required for Nearby Connections P2P_CLUSTER
+        to use Wi-Fi Direct as its high-bandwidth transport.
+    -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="tiramisu" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  FOREGROUND SERVICE & BACKGROUND EXECUTION                         -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!--
+        FOREGROUND_SERVICE: Required to start a Foreground Service that keeps
+        the mesh relay running when the app is backgrounded. Without this,
+        Android will kill the process within minutes.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!--
+        FOREGROUND_SERVICE_CONNECTED_DEVICE: Specifies that this foreground
+        service uses Bluetooth/Wi-Fi peer connections (required on Android 14+).
+    -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"
+        tools:targetApi="upside_down_cake" />
+
+    <!--
+        FOREGROUND_SERVICE_LOCATION: Specifies that the foreground service
+        accesses location in the background (required on Android 14+).
+    -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_LOCATION"
+        tools:targetApi="upside_down_cake" />
+
+    <!--
+        REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: Allows the app to request that
+        Android exempt it from Doze mode. CRITICAL for disaster response —
+        the mesh must keep running even when the device appears "idle".
+        The onboarding screen guides the user through this permission.
+    -->
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!--
+        WAKE_LOCK: Prevents the CPU from sleeping while the background service
+        is running its mesh relay loop.
+    -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!--
+        RECEIVE_BOOT_COMPLETED: Restarts the background mesh service
+        automatically when the device reboots after a disaster.
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  NETWORK STATE (for Nearby Connections Wi-Fi Direct)               -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  HARDWARE FEATURE DECLARATIONS                                      -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!-- App requires BLE hardware. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="true" />
+
+    <!-- Wi-Fi Direct (optional — app degrades to BLE-only if unavailable). -->
+    <uses-feature
+        android:name="android.hardware.wifi.direct"
+        android:required="false" />
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  APPLICATION                                                        -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <application
+        android:label="Aegis Mesh"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false">
+
+        <!-- ── Main Activity ────────────────────────────────────────────── -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- ── Mesh Background Service ─────────────────────────────────── -->
+        <!--
+            MeshForegroundService keeps the Nearby Connections mesh and
+            location polling alive when the app is backgrounded.
+            foregroundServiceType="connectedDevice|location" is required on
+            Android 14 to declare what the service actually accesses.
+        -->
+        <service
+            android:name=".MeshForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice|location" />
+
+        <!-- ── Boot Receiver ────────────────────────────────────────────── -->
+        <!-- Restarts the background mesh after device reboot. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- flutter_background_service plugin requires this metadata entry. -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+</manifest>

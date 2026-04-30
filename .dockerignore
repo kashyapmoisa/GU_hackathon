@@ -1,0 +1,57 @@
+# ==============================================================================
+#  .dockerignore — Aegis Mesh
+#
+#  Prevents large, unnecessary, or sensitive files from being sent to the
+#  Docker build context. A lean context = faster builds and smaller images.
+# ==============================================================================
+
+# Flutter build outputs (large — can be 100MB+)
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.g.dart
+*.freezed.dart
+
+# Android build artefacts
+android/.gradle/
+android/app/.cxx/
+android/app/build/
+android/local.properties   # Sensitive — written by Dockerfile instead
+
+# Git internals (not needed inside image)
+.git/
+.gitignore
+
+# Docker files themselves
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# IDE config
+.vscode/
+.idea/
+*.iml
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node (not used in Flutter but present in some hybrid setups)
+node_modules/
+
+# Sensitive credentials
+*.jks
+*.keystore
+key.properties
+google-services.json
+
+# Output directory (where the built APK goes)
+output/
+
+# Test coverage
+coverage/
+
+# Debug info from previous builds
+debug-info/
