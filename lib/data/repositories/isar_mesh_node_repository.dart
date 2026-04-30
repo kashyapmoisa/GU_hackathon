@@ -46,6 +46,7 @@ class IsarMeshNodeRepository implements MeshNodeRepository {
   Future<List<MeshNode>> getConnectedNodes() async {
     final schemas = await _col
         .where()
+        .filter()
         .statusEqualTo(NodeStatusIsar.connected)
         .findAll();
     return schemas.map((s) => s.toDomain()).toList();

@@ -86,6 +86,7 @@ class IsarSosRepository implements SosRepository {
   Future<List<SOSRecord>> getPendingRecords() async {
     final schemas = await _collection
         .where()
+        .filter()
         .statusEqualTo(SOSStatusIsar.pending)
         .sortByTimestamp()
         .findAll();
@@ -116,6 +117,7 @@ class IsarSosRepository implements SosRepository {
   Stream<int> watchPendingCount() {
     return _collection
         .where()
+        .filter()
         .statusEqualTo(SOSStatusIsar.pending)
         .watch(fireImmediately: true)
         .map((schemas) => schemas.length);

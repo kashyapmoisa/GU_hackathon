@@ -9,6 +9,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'providers/location_providers.dart';
+import 'providers/mesh_node_providers.dart';
 import 'screens/splash_screen.dart';
 
 /// Root widget of the Aegis Mesh application.
@@ -20,21 +22,20 @@ class AegisMeshApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Eagerly watch side-effect providers so they activate immediately on boot.
+    ref.watch(backgroundServiceWatcherProvider);
+    ref.watch(peerConnectionWatcherProvider);
+
     return MaterialApp(
       title: 'Aegis Mesh',
       debugShowCheckedModeBanner: false,
-
-      // ── Theme ─────────────────────────────────────────────────────────────
       themeMode: ThemeMode.dark,
       darkTheme: _buildDarkTheme(),
-      theme: _buildDarkTheme(), // Only dark theme for disaster scenarios
-
-      // ── Initial Route ─────────────────────────────────────────────────────
-      // SplashScreen handles first-launch detection and routes to either
-      // OnboardingScreen or DashboardScreen.
+      theme: _buildDarkTheme(),
       home: const SplashScreen(),
     );
   }
+
 
   ThemeData _buildDarkTheme() {
     const seedColor = Color(0xFFFF4444); // Rescue red — the brand colour

@@ -9,8 +9,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/core_providers.dart';
+import 'onboarding_screen.dart';
+import 'sos_dashboard_screen.dart';
+
 
 /// Animated splash screen shown while the app initialises.
 class SplashScreen extends ConsumerStatefulWidget {
@@ -48,11 +52,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     Future.delayed(const Duration(seconds: 2), _navigate);
   }
 
-  void _navigate() {
+  Future<void> _navigate() async {
     if (!mounted) return;
-    // TODO Phase 4: check SharedPreferences for onboarding completion.
-    // For now, always go to a placeholder dashboard.
-    Navigator.of(context).pushReplacementNamed('/dashboard');
+    final prefs = await SharedPreferences.getInstance();
+    final onboardingDone = prefs.getBool('onboarding_done') ?? false;
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => onboardingDone
+          ? const SosDashboardScreen()
+          : const OnboardingScreen(),
+    ));
   }
 
   @override

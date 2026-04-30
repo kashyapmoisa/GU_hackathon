@@ -49,6 +49,7 @@ dependencies:
   json_annotation: ^4.9.0    # JSON serialisation helpers
   battery_plus: ^6.0.1    # Battery level monitoring for back-off algorithm
   collection: ^1.18.0     # Extra collection utilities (LRU cache, etc.)
+  shared_preferences: ^2.3.0 # Persistent key-value store for first-run detection
 
 dev_dependencies:
   flutter_test:
