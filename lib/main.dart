@@ -1,16 +1,18 @@
 // ============================================================================
-//  App Entry Point: main.dart  (Phase 3 — background service + full wiring)
+//  App Entry Point: main.dart
 //  Layer: Presentation
 //
-//  Bootstrap sequence:
+//  Bootstrap sequence (optimised for fast first frame):
 //  1. Ensure Flutter binding is initialised.
-//  2. Open Isar database.
-//  3. Initialise BackgroundMeshService (registers the background isolate).
-//  4. Inject NearbyMeshRepository via ProviderScope.
-//  5. Launch AegisMeshApp — all providers are read-to-go.
+//  2. Open Isar database (fast, synchronous-ish open).
+//  3. runApp immediately — UI is responsive from frame 1.
+//  4. BackgroundMeshService.initialise() is deferred to post-first-frame
+//     so the permission/onboarding UI is fully interactive before the
+//     heavy service registration work happens.
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 
@@ -33,20 +35,15 @@ Future<void> main() async {
   appLogger.i('Aegis Mesh: starting up…');
 
   // ── 1. Open Isar Database ─────────────────────────────────────────────────
+  // This is fast (< 100 ms) and must complete before the UI reads data.
   await IsarDatabaseService.open();
   appLogger.i('Aegis Mesh: Isar ready.');
 
-  // ── 2. Initialise Background Service ─────────────────────────────────────
-  // Registers the background isolate entry-point and starts the foreground
-  // service notification. Must be called before runApp.
-  await BackgroundMeshService.initialise();
-  appLogger.i('Aegis Mesh: background service initialised.');
-
-  // ── 3. Construct Mesh Repository ──────────────────────────────────────────
+  // ── 2. Construct Mesh Repository ──────────────────────────────────────────
   final meshRepository = NearbyMeshRepository();
   appLogger.i('Aegis Mesh: NearbyMeshRepository ready.');
 
-  // ── 4. Launch App ─────────────────────────────────────────────────────────
+  // ── 3. Launch App — immediately responsive ────────────────────────────────
   runApp(
     ProviderScope(
       overrides: [
@@ -55,4 +52,19 @@ Future<void> main() async {
       child: const AegisMeshApp(),
     ),
   );
+
+  // ── 4. Defer heavy background service init to after first frame ───────────
+  // This prevents the 300+ frame freeze caused by FlutterBackgroundService
+  // configuration blocking the main thread at startup. The onboarding/splash
+  // screen is fully interactive before this runs.
+  SchedulerBinding.instance.addPostFrameCallback((_) async {
+    try {
+      await BackgroundMeshService.initialise();
+      appLogger.i('Aegis Mesh: background service initialised.');
+    } catch (e) {
+      appLogger.e('Aegis Mesh: background service init error (non-fatal): $e');
+      // Non-fatal — app still works for SOS recording, mesh, and maps.
+      // Service will be re-initialised on next cold start.
+    }
+  });
 }

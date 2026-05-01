@@ -47,10 +47,8 @@
         tools:targetApi="s" />
 
     <!-- Legacy Bluetooth (Android 11 and below) -->
-    <uses-permission android:name="android.permission.BLUETOOTH"
-        android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
-        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!--  LOCATION PERMISSIONS                                              -->
@@ -113,6 +111,15 @@
         tools:targetApi="upside_down_cake" />
 
     <!--
+        FOREGROUND_SERVICE_DATA_SYNC: Required by flutter_background_service on
+        Android 14+ when it starts its internal BackgroundService with type=dataSync.
+        Without this, a SecurityException warning is logged on every start.
+    -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+        tools:targetApi="upside_down_cake" />
+
+    <!--
         REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: Allows the app to request that
         Android exempt it from Doze mode. CRITICAL for disaster response —
         the mesh must keep running even when the device appears "idle".
@@ -132,6 +139,17 @@
         automatically when the device reboots after a disaster.
     -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!--
+        POST_NOTIFICATIONS: Required on Android 13+ (API 33+) to show any
+        notification at runtime. Without this declared in the manifest the
+        permission_handler plugin returns permanentlyDenied immediately and
+        the system permission dialog never appears. The onboarding screen
+        requests this at runtime via Permission.notification.request().
+    -->
+    <uses-permission
+        android:name="android.permission.POST_NOTIFICATIONS"
+        tools:targetApi="33" />
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!--  NETWORK STATE (for Nearby Connections Wi-Fi Direct)               -->
@@ -182,7 +200,7 @@
             </intent-filter>
         </activity>
 
-        <!-- ── Mesh Background Service ─────────────────────────────────── -->
+        <!-- ── Mesh Background Service ─────────────────────────────────────── -->
         <!--
             MeshForegroundService keeps the Nearby Connections mesh and
             location polling alive when the app is backgrounded.
@@ -194,6 +212,21 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
+
+        <!--
+            flutter_background_service plugin's BackgroundService.
+            On Android 14+ (targetSdk 36), all foreground services MUST declare
+            a foregroundServiceType in the manifest that matches what they call
+            startForeground() with. The plugin uses dataSync internally.
+            We add connectedDevice|location to cover our mesh + GPS use cases.
+        -->
+        <service
+            android:name="id.flutter.flutter_background_service.BackgroundService"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="dataSync|connectedDevice|location"
+            tools:replace="android:foregroundServiceType" />
+
 
         <!-- ── Boot Receiver ────────────────────────────────────────────── -->
         <!-- Restarts the background mesh after device reboot. -->

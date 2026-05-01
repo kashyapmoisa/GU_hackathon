@@ -134,9 +134,39 @@ class MeshForegroundService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                // Start (or re-start) in foreground mode.
-                startForeground(NOTIFICATION_ID, buildNotification())
-                Log.i(TAG, "Mesh foreground service started.")
+                // Android 14+ (targetSdk 36): Starting a foreground service with
+                // foregroundServiceType="location" requires ACCESS_FINE_LOCATION or
+                // ACCESS_COARSE_LOCATION to be granted at the time of the call.
+                // On first launch (before onboarding), this permission is not yet
+                // granted, so we start without the location type to avoid the crash.
+                // The service will be restarted by flutter_background_service once
+                // the user grants location permission in the onboarding flow.
+                val hasLocation = checkSelfPermission(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                    checkSelfPermission(
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+                if (hasLocation) {
+                    startForeground(NOTIFICATION_ID, buildNotification())
+                    Log.i(TAG, "Mesh foreground service started (with location type).")
+                } else {
+                    // Temporarily start without the location foreground service type.
+                    // The onboarding screen will request the permission, after which
+                    // BackgroundMeshService restarts this service properly.
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        startForeground(
+                            NOTIFICATION_ID,
+                            buildNotification(),
+                            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                        )
+                    } else {
+                        startForeground(NOTIFICATION_ID, buildNotification())
+                    }
+                    Log.w(TAG, "Mesh foreground service started WITHOUT location type " +
+                        "(permission not yet granted — pre-onboarding state).")
+                }
             }
         }
 

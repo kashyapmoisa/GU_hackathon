@@ -10,8 +10,8 @@ plugins {
 
 android {
     namespace = "com.aegismesh.aegis_mesh"
-    compileSdk = 35
-    ndkVersion = "27.1.12297006"
+    compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -26,7 +26,7 @@ android {
         applicationId = "com.aegismesh.aegis_mesh"
         // Android 8.0 minimum — required for Nearby Connections API
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

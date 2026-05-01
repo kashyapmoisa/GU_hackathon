@@ -5,6 +5,17 @@ allprojects {
         google()
         mavenCentral()
     }
+    // Force all subprojects (including plugin libraries) to use Java 17
+    // This overrides maplibre_gl 0.26 which requests Java 21 source.
+    // JDK 17 (Microsoft OpenJDK) is what's installed on this machine.
+    plugins.withType<com.android.build.gradle.LibraryPlugin> {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+        }
+    }
 }
 
 val newBuildDir: Directory =
