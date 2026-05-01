@@ -76,3 +76,12 @@ desktop.ini
 # ── Test Coverage ───────────────────────────────────────────────────────────────
 coverage/
 lcov.info
+
+# ── Map tiles ───────────────────────────────────────────────────────────────────
+# Offline MBTiles files — can be 100MB+, add via Git LFS or distribute separately
+assets/map/*.mbtiles
+
+# ── Secrets / Environment ────────────────────────────────────────────────────────
+.env
+.env.local
+*.env

@@ -1,143 +1,116 @@
 # ==============================================================================
-#  Dockerfile — Aegis Mesh Build Environment
+#  Dockerfile — Aegis Mesh Flutter/Android Build Environment
 #  
-#  Provides a fully reproducible, hermetic Flutter + Android SDK build
-#  environment. Developers and CI systems can build the APK without any
-#  local Flutter or Android SDK installation.
+#  Produces: /app/build/app/outputs/flutter-apk/app-release.apk
 #
-#  BASE IMAGE CHOICES:
-#  - Ubuntu 22.04 LTS (Jammy) for broad package compatibility.
-#  - OpenJDK 17 (required by AGP 8.x and Kotlin 1.9.x).
-#  - Android SDK command-line tools (no Android Studio needed).
-#  - Flutter SDK cloned from the official GitHub mirror.
-#
-#  BUILD STAGES:
-#  Stage 1 (sdk-base): Installs OS deps, JDK, and Android cmdline-tools.
-#  Stage 2 (flutter):  Adds Flutter SDK on top of sdk-base.
-#  Stage 3 (builder):  Copies source, runs pub get + build_runner, builds APK.
-#
-#  USAGE:
+#  Usage:
 #    docker build -t aegis-mesh-builder .
-#    docker run --rm -v $(pwd)/output:/output aegis-mesh-builder
+#    docker run --rm -v "$(pwd)/output:/output" aegis-mesh-builder
 #
-#  The release APK will be copied to ./output/aegis_mesh.apk
+#  The final APK is copied to /output/aegis-mesh.apk inside the container.
 # ==============================================================================
 
-# ── Stage 1: Android SDK Base ─────────────────────────────────────────────────
-FROM ubuntu:22.04 AS sdk-base
+# ── Stage 1: Android SDK + Flutter SDK base ───────────────────────────────────
+FROM ubuntu:22.04 AS builder
 
-LABEL maintainer="Aegis Mesh Dev Team"
-LABEL description="Flutter + Android SDK build environment for Aegis Mesh"
+LABEL maintainer="Aegis Mesh Team"
+LABEL description="Flutter + Android build environment for Aegis Mesh"
 
-# Prevent interactive prompts during apt installs.
+# Prevent interactive apt prompts
 ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=UTC
 
-# Install system dependencies:
-# - curl/unzip/git: Download and unpack SDKs
-# - openjdk-17-jdk: Required by Gradle 8.x and Kotlin 1.9.x
-# - lib32stdc++6 / lib32z1: Required by 32-bit Android build tools
-# - xz-utils: Required by some Flutter asset tools
+# ── System dependencies ───────────────────────────────────────────────────────
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
-    unzip \
-    git \
     wget \
-    openjdk-17-jdk \
-    lib32stdc++6 \
-    lib32z1 \
+    unzip \
     xz-utils \
+    git \
     ca-certificates \
+    openjdk-17-jdk \
+    lib32z1 \
+    libstdc++6 \
+    libgcc-s1 \
     && rm -rf /var/lib/apt/lists/*
 
-# ── Android SDK Setup ─────────────────────────────────────────────────────────
-
-ENV ANDROID_SDK_ROOT=/opt/android-sdk
-ENV ANDROID_HOME=${ANDROID_SDK_ROOT}
-ENV PATH=${PATH}:${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${ANDROID_SDK_ROOT}/platform-tools
-
-# Download and install Android command-line tools.
-# Using the specific version hash for reproducibility.
-ARG ANDROID_CMDTOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-RUN mkdir -p ${ANDROID_SDK_ROOT}/cmdline-tools && \
-    curl -L -o /tmp/cmdtools.zip "${ANDROID_CMDTOOLS_URL}" && \
-    unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools_extracted && \
-    mv /tmp/cmdtools_extracted/cmdline-tools ${ANDROID_SDK_ROOT}/cmdline-tools/latest && \
-    rm -rf /tmp/cmdtools.zip /tmp/cmdtools_extracted
-
-# Accept all Android SDK licences (required for CI/automated builds).
-# The 'yes' command responds 'y' to each licence prompt.
-RUN yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
-# Install the required Android SDK components:
-# - platform-tools: adb, fastboot
-# - platforms;android-34: Android 14 SDK platform
-# - build-tools;34.0.0: dx, aapt2, zipalign for APK building
-# - ndk;25.1.8937393: Native build tools (required by some Flutter plugins)
-RUN sdkmanager \
-    "platform-tools" \
-    "platforms;android-34" \
-    "build-tools;34.0.0" \
-    "ndk;25.1.8937393"
-
-# ── Java Environment ─────────────────────────────────────────────────────────
+# ── Java environment ──────────────────────────────────────────────────────────
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-ENV PATH=${PATH}:${JAVA_HOME}/bin
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
-# ── Stage 2: Flutter SDK ──────────────────────────────────────────────────────
-FROM sdk-base AS flutter
+# ── Android SDK ───────────────────────────────────────────────────────────────
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=${ANDROID_HOME}
+ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
 
-# Flutter version pinned for reproducibility.
-# Update this ARG to upgrade Flutter across all builds.
-ARG FLUTTER_VERSION=3.22.2
-ARG FLUTTER_CHANNEL=stable
-ENV FLUTTER_ROOT=/opt/flutter
-ENV PATH=${PATH}:${FLUTTER_ROOT}/bin
+RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
+    && wget -q "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" \
+         -O /tmp/cmdline-tools.zip \
+    && unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extract \
+    && mv /tmp/cmdline-tools-extract/cmdline-tools ${ANDROID_HOME}/cmdline-tools/latest \
+    && rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-extract
 
-# Clone Flutter at the pinned version. Using --depth 1 for a shallow clone
-# to dramatically reduce image build time and layer size.
-RUN git clone \
-    --depth 1 \
-    --branch ${FLUTTER_VERSION} \
-    https://github.com/flutter/flutter.git \
-    ${FLUTTER_ROOT}
+# Accept licenses and install required SDK components
+RUN yes | sdkmanager --licenses > /dev/null 2>&1 \
+    && sdkmanager \
+        "platform-tools" \
+        "platforms;android-35" \
+        "build-tools;35.0.0" \
+        "build-tools;34.0.0" \
+        "ndk;27.0.12077973" \
+    && yes | sdkmanager --licenses > /dev/null 2>&1
 
-# Pre-cache Flutter's Dart SDK and Android toolchain.
-# Running 'flutter doctor' forces download of all required artefacts.
-# The '|| true' handles non-zero exit from missing emulator (not needed in CI).
-RUN flutter config --no-analytics && \
-    flutter precache --android && \
-    flutter doctor --android-licenses || true
+# ── Flutter SDK ───────────────────────────────────────────────────────────────
+ENV FLUTTER_VERSION=3.32.0
+ENV FLUTTER_HOME=/opt/flutter
+ENV PATH="${FLUTTER_HOME}/bin:${PATH}"
+ENV PUB_CACHE=/root/.pub-cache
 
-# ── Stage 3: Project Build ────────────────────────────────────────────────────
-FROM flutter AS builder
+RUN wget -q "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" \
+         -O /tmp/flutter.tar.xz \
+    && tar -xf /tmp/flutter.tar.xz -C /opt \
+    && rm /tmp/flutter.tar.xz \
+    && flutter config --no-analytics \
+    && flutter config --enable-android \
+    && flutter precache --android \
+    && flutter doctor -v
 
+# ── App build ─────────────────────────────────────────────────────────────────
 WORKDIR /app
 
-# Copy dependency manifest first (cache layer for pub get).
-# Only re-runs pub get if pubspec.yaml or pubspec.lock changes.
-COPY pubspec.yaml pubspec.lock* ./
+# Copy dependency files first (layer cache optimization)
+COPY pubspec.yaml pubspec.lock ./
+
+# Install pub dependencies
 RUN flutter pub get
 
-# Copy the rest of the source code.
-# .dockerignore excludes build/, .dart_tool/, android/local.properties, etc.
+# Copy full source
 COPY . .
 
-# Generate Isar schemas and freezed/json classes.
+# Run Isar code generation (generates *.g.dart files)
 RUN dart run build_runner build --delete-conflicting-outputs
 
-# Write local.properties with SDK paths for the Gradle build.
-RUN echo "sdk.dir=${ANDROID_SDK_ROOT}" > android/local.properties && \
-    echo "flutter.sdk=${FLUTTER_ROOT}" >> android/local.properties
+# Build the release APK
+# Override key.properties with CI signing if provided via build args
+ARG BUILD_MODE=release
+ARG KEY_ALIAS=""
+ARG KEY_STORE_PASSWORD=""
+ARG KEY_PASSWORD=""
 
-# Build the release APK.
-# --no-pub skips pub get (already done above).
-# --obfuscate + --split-debug-info reduces APK size and protects code.
-RUN flutter build apk \
-    --release \
-    --no-pub \
-    --obfuscate \
-    --split-debug-info=/app/debug-info
+RUN if [ "${BUILD_MODE}" = "release" ]; then \
+        flutter build apk --release \
+            --dart-define=APP_ENV=production; \
+    else \
+        flutter build apk --debug \
+            --dart-define=APP_ENV=debug; \
+    fi
 
-# ── Final: Export APK ─────────────────────────────────────────────────────────
-FROM scratch AS export
-COPY --from=builder /app/build/app/outputs/flutter-apk/app-release.apk /aegis_mesh.apk
+# ── Stage 2: Minimal output image ────────────────────────────────────────────
+FROM alpine:3.19 AS output
+
+RUN mkdir /output
+
+COPY --from=builder /app/build/app/outputs/flutter-apk/*.apk /output/
+
+# Default command: just list the APKs produced
+CMD ["ls", "-lh", "/output"]

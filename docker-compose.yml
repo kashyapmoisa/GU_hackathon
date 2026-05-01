@@ -1,73 +1,68 @@
 # ==============================================================================
-#  docker-compose.yml — Aegis Mesh Build Orchestration
+#  docker-compose.yml — Aegis Mesh build orchestration
 #
-#  Provides two services:
-#    1. `builder`:   Full APK build — outputs aegis_mesh_release.apk
-#    2. `dev-shell`: Interactive dev shell with Flutter pre-cached for
-#                    code gen, analysis, and testing without a local SDK.
+#  Services:
+#    build-debug   — Builds a debug APK (fast, no signing required)
+#    build-release — Builds a signed release APK (requires key.properties)
+#    analyze       — Runs `flutter analyze` for CI lint checks
+#    test          — Runs `flutter test` unit test suite
 #
-#  USAGE:
-#    Build the release APK:
-#      docker compose run --rm builder
-#
-#    Open an interactive dev shell:
-#      docker compose run --rm dev-shell bash
-#
-#    Run flutter analyze inside Docker:
-#      docker compose run --rm dev-shell flutter analyze
-#
-#    Run code generation inside Docker:
-#      docker compose run --rm dev-shell dart run build_runner build
+#  Usage:
+#    docker compose run --rm build-debug
+#    docker compose run --rm build-release
+#    docker compose run --rm analyze
+#    docker compose run --rm test
 # ==============================================================================
-
-version: "3.9"
 
 services:
 
-  # ── Release APK Builder ────────────────────────────────────────────────────
-  builder:
+  # ── Debug APK build ─────────────────────────────────────────────────────────
+  build-debug:
     build:
       context: .
       dockerfile: Dockerfile
-      # Target the 'builder' stage (not the scratch export stage).
+      args:
+        BUILD_MODE: debug
       target: builder
     image: aegis-mesh-builder:latest
-    container_name: aegis_mesh_builder
-    # Override the default CMD to run the APK build and copy to output.
-    command: >
-      sh -c "flutter build apk --release --no-pub
-      && mkdir -p /output
-      && cp build/app/outputs/flutter-apk/app-release.apk /output/aegis_mesh_release.apk
-      && echo '✅ APK built: /output/aegis_mesh_release.apk'"
     volumes:
-      # Mount a local ./output directory to receive the built APK.
       - ./output:/output
-    environment:
-      # Disable Flutter analytics in CI/build environments.
-      - FLUTTER_SUPPRESS_ANALYTICS=true
+    command: >
+      sh -c "cp build/app/outputs/flutter-apk/app-debug.apk /output/aegis-mesh-debug.apk
+             && echo '✅ Debug APK copied to ./output/aegis-mesh-debug.apk'"
 
-  # ── Interactive Dev Shell ──────────────────────────────────────────────────
-  dev-shell:
+  # ── Release APK build ────────────────────────────────────────────────────────
+  build-release:
     build:
       context: .
       dockerfile: Dockerfile
-      target: flutter   # Use the flutter stage (SDK ready, no source copy)
-    image: aegis-mesh-devshell:latest
-    container_name: aegis_mesh_devshell
-    # Mount the source code live for interactive development.
+      args:
+        BUILD_MODE: release
+      target: builder
+    image: aegis-mesh-builder:latest
     volumes:
-      - .:/app
-      # Named volume for pub cache — avoids re-downloading packages on restart.
-      - pub_cache:/root/.pub-cache
-    working_dir: /app
-    # Default command is bash — override from CLI to run specific commands.
-    command: bash
-    stdin_open: true
-    tty: true
-    environment:
-      - FLUTTER_SUPPRESS_ANALYTICS=true
+      - ./output:/output
+      # Mount signing key if available
+      - ./android/key.jks:/app/android/key.jks:ro
+      - ./android/key.properties:/app/android/key.properties:ro
+    command: >
+      sh -c "cp build/app/outputs/flutter-apk/app-release.apk /output/aegis-mesh-release.apk
+             && echo '✅ Release APK copied to ./output/aegis-mesh-release.apk'"
 
-volumes:
-  # Persistent pub cache shared between builder and dev-shell runs.
-  pub_cache:
-    driver: local
+  # ── Static analysis ──────────────────────────────────────────────────────────
+  analyze:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    image: aegis-mesh-builder:latest
+    command: flutter analyze --no-fatal-infos
+
+  # ── Unit tests ───────────────────────────────────────────────────────────────
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    image: aegis-mesh-builder:latest
+    command: flutter test --reporter=expanded
